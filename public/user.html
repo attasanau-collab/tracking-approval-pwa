@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>User Portal - TrackApprove</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1827/1827347.png" />
+  <title>User Portal - TrackApprove Gmail</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -22,32 +19,22 @@
     <h1 data-i18n="user_panel">หน้าต่างผู้ใช้งาน (User)</h1>
     <p class="sub" id="welcome-user"></p>
 
-    <div class="alert-box">
-      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <button class="btn btn-primary" style="width:auto;" onclick="activateNotifications()" id="btn-notify" data-i18n="enable_notify_btn">
-          เปิดรับแจ้งเตือนบนมือถือ (เสียง + สั่น)
-        </button>
-        <button class="btn btn-outline" onclick="triggerTestSystemNotification()" data-i18n="test_alert_btn">
-          ทดสอบเด้งเตือน + เสียง + สั่น
-        </button>
-      </div>
+    <div id="status-toast" class="toast"></div>
 
-      <div style="margin-top:10px; font-size:0.82rem; color:#93c5fd;" id="push-status-text"></div>
-
-      <div id="ios-hint-user" class="ios-box" style="display:none;">
-        <strong data-i18n="ios_guide_title"></strong><br/>
-        <span data-i18n="ios_step_1"></span><br/>
-        <span data-i18n="ios_step_2"></span><br/>
-        <span data-i18n="ios_step_3"></span>
-      </div>
-
-      <div id="android-hint-user" class="guide-box" style="display:none;">
-        <strong data-i18n="android_guide_title"></strong><br/>
-        <span data-i18n="android_guide_desc"></span>
-      </div>
+    <div class="gmail-box">
+      <strong data-i18n="gmail_notify_title">การแจ้งเตือนผ่านแอป Gmail บนมือถือ</strong>
+      <p style="margin:6px 0 12px; color:#e2e8f0;" data-i18n="gmail_notify_desc"></p>
+      <button class="btn btn-outline" onclick="testGmail()" data-i18n="test_gmail_btn">
+        ทดสอบส่งเมลแจ้งเตือนเข้า Gmail ทันที
+      </button>
     </div>
 
-    <div style="margin-bottom: 20px;">
+    <div class="form-group">
+      <label data-i18n="request_detail_label">รายละเอียดคำขอติดตาม</label>
+      <input type="text" id="req-detail" data-i18n-placeholder="request_detail_placeholder" />
+    </div>
+
+    <div style="margin-bottom: 22px;">
       <button class="btn btn-success" style="width:100%; padding:13px; font-size:1rem;" onclick="sendTrackingRequest()" data-i18n="request_tracking_btn">
         ส่งคำขออนุญาตติดตามใหม่
       </button>
@@ -60,59 +47,29 @@
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
   <script>
-    const user = JSON.parse(localStorage.getItem('current_user') || '{"username":"user01"}');
-    document.getElementById('welcome-user').textContent = `ID: ${user.username}`;
-    let knownStatuses = {};
+    const user = JSON.parse(localStorage.getItem('current_user') || '{"username":"user01","email":""}');
+    document.getElementById('welcome-user').textContent = `ID: ${user.username} | Gmail: ${user.email || '-'}`;
 
     function logout() {
       localStorage.removeItem('current_user');
       window.location.href = '/index.html';
     }
 
-    async function activateNotifications() {
-      const res = await subscribeUserToPush(user.username);
-      if (res.ok) {
-        const btn = document.getElementById('btn-notify');
-        btn.textContent = '✓ ' + t('notify_enabled');
-        btn.style.background = 'var(--success)';
-        document.getElementById('push-status-text').textContent = res.serverConnected
-          ? `${t('push_server_status')} Connected (Background Push Ready)`
-          : `${t('push_server_status')} Local Mode (ตั้งค่า VAPID_PUBLIC_KEY บน Vercel เพื่อรับเตือนขณะปิดแอป)`;
-      }
+    function testGmail() {
+      sendTestGmailAlert(user.email, user.username);
     }
 
     async function sendTrackingRequest() {
-      await createRequest(user.username);
+      const detailInput = document.getElementById('req-detail');
+      const detail = detailInput.value.trim() || t('req_sample_detail');
+      await createRequest(user.username, user.email, detail);
+      detailInput.value = '';
       await render();
     }
 
     async function render() {
       const requests = await getRequests();
       const container = document.getElementById('user-request-list');
-
-      // ตรวจจับการอนุมัติขณะเปิดหน้าเว็บอยู่ -> เด้งแบนเนอร์ + เสียง + สั่นทันที
-      for (const req of requests) {
-        if (knownStatuses[req.id] && knownStatuses[req.id] !== req.status && req.status !== 'pending') {
-          playAlertChimeAndVibrate();
-          const reg = await registerServiceWorker();
-          const title = req.status === 'approved'
-            ? '🔔 TrackApprove: อนุมัติคำขอติดตามแล้ว!'
-            : '🔔 TrackApprove: คำขอติดตามถูกปฏิเสธ';
-          const body = `รายการ ${req.id} (${req.detail})`;
-
-          if (Notification.permission === 'granted' && reg && reg.showNotification) {
-            reg.showNotification(title, {
-              body,
-              icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827347.png',
-              vibrate: [250, 120, 250, 300, 250, 120, 400],
-              renotify: true,
-              tag: 'status-' + req.id,
-              silent: false
-            });
-          }
-        }
-        knownStatuses[req.id] = req.status;
-      }
 
       if (!requests.length) {
         container.innerHTML = `<p style="color:var(--muted);text-align:center;">${t('no_requests')}</p>`;
@@ -130,6 +87,9 @@
               <strong>${req.id}</strong>
               <span class="badge ${badgeClass}">${statusText}</span>
             </div>
+            <div style="font-size:0.85rem;color:#93c5fd;">
+              ✉️ ${req.email || '-'}
+            </div>
             <div style="font-size:0.9rem;color:var(--muted);">
               ${req.detail} • ${req.createdAt}
             </div>
@@ -138,18 +98,8 @@
       }).join('');
     }
 
-    if (isIosDevice() && !isStandaloneMode()) {
-      document.getElementById('ios-hint-user').style.display = 'block';
-    } else {
-      document.getElementById('android-hint-user').style.display = 'block';
-    }
-
-    if (Notification.permission === 'granted') {
-      activateNotifications();
-    }
-
     render();
-    setInterval(render, 2500);
+    setInterval(render, 4000);
   </script>
 </body>
 </html>

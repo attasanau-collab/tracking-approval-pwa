@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard - TrackApprove</title>
-  <link rel="manifest" href="/manifest.json" />
+  <title>Admin Dashboard - TrackApprove Gmail</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -20,9 +19,7 @@
     <h1 data-i18n="admin_panel">แผงควบคุมผู้ดูแลระบบ (Admin)</h1>
     <p class="sub" data-i18n="pending_requests">รายการคำขออนุมัติการติดตาม</p>
 
-    <div style="margin-bottom: 16px; display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-outline" onclick="seedDemoRequest()">+ จำลองคำขอใหม่จาก User</button>
-    </div>
+    <div id="status-toast" class="toast"></div>
 
     <div id="request-list"></div>
   </div>
@@ -33,11 +30,6 @@
     function logout() {
       localStorage.removeItem('current_user');
       window.location.href = '/index.html';
-    }
-
-    async function seedDemoRequest() {
-      await createRequest('user01');
-      await render();
     }
 
     async function handleDecision(id, status) {
@@ -64,6 +56,9 @@
               <strong>${req.id} • ${t('requester')}: ${req.username}</strong>
               <span class="badge ${badgeClass}">${statusText}</span>
             </div>
+            <div style="font-size:0.88rem;color:#93c5fd;">
+              ✉️ ${t('target_email')}: ${req.email || '-'}
+            </div>
             <div style="font-size:0.9rem;color:var(--muted);">
               ${t('detail')}: ${req.detail} (${req.createdAt})
             </div>
@@ -79,7 +74,7 @@
     }
 
     render();
-    setInterval(render, 3500);
+    setInterval(render, 4000);
   </script>
 </body>
 </html>

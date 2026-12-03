@@ -3,17 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#16a34a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Login - TrackApprove</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1827/1827347.png" />
+  <title>Login - TrackApprove Gmail</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="topbar">
-    <strong>🔔 TrackApprove</strong>
+    <strong>✉️ TrackApprove Gmail</strong>
     <div class="lang-switch">
       <button class="lang-btn" data-lang="th" onclick="setLang('th')">TH</button>
       <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
@@ -22,12 +17,12 @@
 
   <div class="container">
     <h1 data-i18n="app_title">ระบบอนุมัติคำขอการติดตาม</h1>
-    <p class="sub" data-i18n="app_subtitle">เลือกบทบาทผู้ใช้งานเพื่อเข้าสู่ระบบ</p>
+    <p class="sub" data-i18n="app_subtitle">เลือกบทบาทผู้ใช้งานเพื่อเข้าสู่ระบบ (แจ้งเตือนผ่าน Gmail)</p>
 
     <div class="role-grid">
       <div class="role-card selected" id="card-user" onclick="selectRole('user')">
         <h3 data-i18n="role_user">ผู้ใช้งานทั่วไป (User)</h3>
-        <p data-i18n="role_user_desc">ส่งคำขอและรับแจ้งเตือนเด้ง + เสียง + สั่นบนมือถือ</p>
+        <p data-i18n="role_user_desc">ส่งคำขอติดตามและรับแจ้งเตือนเด้งผ่านแอป Gmail</p>
       </div>
       <div class="role-card" id="card-admin" onclick="selectRole('admin')">
         <h3 data-i18n="role_admin">ผู้ดูแลระบบ (Admin)</h3>
@@ -40,42 +35,39 @@
         <label data-i18n="username_label">ชื่อผู้ใช้งาน / รหัสพนักงาน</label>
         <input type="text" id="username" value="user01" data-i18n-placeholder="username_placeholder" required />
       </div>
+      <div class="form-group" id="email-group">
+        <label data-i18n="email_label">อีเมล Gmail สำหรับรับแจ้งเตือน</label>
+        <input type="email" id="email" placeholder="yourname@gmail.com" data-i18n-placeholder="email_placeholder" required />
+      </div>
       <div class="form-group">
         <label data-i18n="password_label">รหัสผ่าน</label>
         <input type="password" id="password" value="1234" data-i18n-placeholder="password_placeholder" required />
       </div>
       <button type="submit" class="btn btn-primary" data-i18n="btn_login">เข้าสู่ระบบ</button>
     </form>
-
-    <div id="ios-install-banner" class="ios-box" style="display:none;">
-      <strong data-i18n="ios_guide_title"></strong><br/>
-      <span data-i18n="ios_step_1"></span><br/>
-      <span data-i18n="ios_step_2"></span><br/>
-      <span data-i18n="ios_step_3"></span>
-    </div>
   </div>
 
   <script src="/i18n.js"></script>
-  <script src="/app.js"></script>
   <script>
     let currentRole = 'user';
+    const savedUser = JSON.parse(localStorage.getItem('current_user') || '{}');
+    if (savedUser.email) document.getElementById('email').value = savedUser.email;
 
     function selectRole(role) {
       currentRole = role;
       document.getElementById('card-user').classList.toggle('selected', role === 'user');
       document.getElementById('card-admin').classList.toggle('selected', role === 'admin');
       document.getElementById('username').value = role === 'admin' ? 'admin' : 'user01';
+      document.getElementById('email-group').style.display = role === 'admin' ? 'none' : 'block';
+      document.getElementById('email').required = (role === 'user');
     }
 
     function handleLogin(e) {
       e.preventDefault();
       const username = document.getElementById('username').value.trim();
-      localStorage.setItem('current_user', JSON.stringify({ username, role: currentRole }));
+      const email = document.getElementById('email').value.trim();
+      localStorage.setItem('current_user', JSON.stringify({ username, email, role: currentRole }));
       window.location.href = currentRole === 'admin' ? '/admin.html' : '/user.html';
-    }
-
-    if (isIosDevice() && !isStandaloneMode()) {
-      document.getElementById('ios-install-banner').style.display = 'block';
     }
   </script>
 </body>

@@ -1,12 +1,12 @@
 {
-  "name": "tracking-approval-pwa",
-  "version": "2.0.0",
+  "name": "tracking-approval-gmail",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "dev": "vercel dev",
-    "build": "echo 'PWA v2 Ready'"
+    "build": "echo 'Tracking Approval Gmail Edition Ready'"
   },
   "dependencies": {
-    "web-push": "^3.6.7"
+    "nodemailer": "^6.9.16"
   }
 }
