@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>Login - Tracking Approval</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1827/1827347.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="topbar">
+    <strong>TrackApprove</strong>
+    <div class="lang-switch">
+      <button class="lang-btn" data-lang="th" onclick="setLang('th')">TH</button>
+      <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1 data-i18n="app_title">ระบบอนุมัติคำขอการติดตาม</h1>
+    <p class="sub" data-i18n="app_subtitle">เลือกบทบาทผู้ใช้งานเพื่อเข้าสู่ระบบ</p>
+
+    <div class="role-grid">
+      <div class="role-card selected" id="card-user" onclick="selectRole('user')">
+        <h3 data-i18n="role_user">ผู้ใช้งานทั่วไป (User)</h3>
+        <p data-i18n="role_user_desc">ส่งคำขอติดตามและรับแจ้งเตือนเสียงบนมือถือ</p>
+      </div>
+      <div class="role-card" id="card-admin" onclick="selectRole('admin')">
+        <h3 data-i18n="role_admin">ผู้ดูแลระบบ (Admin)</h3>
+        <p data-i18n="role_admin_desc">ตรวจสอบและกดอนุมัติคำขอการติดตาม</p>
+      </div>
+    </div>
+
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label data-i18n="username_label">ชื่อผู้ใช้งาน / รหัสพนักงาน</label>
+        <input type="text" id="username" value="user01" data-i18n-placeholder="username_placeholder" required />
+      </div>
+      <div class="form-group">
+        <label data-i18n="password_label">รหัสผ่าน</label>
+        <input type="password" id="password" value="1234" data-i18n-placeholder="password_placeholder" required />
+      </div>
+      <button type="submit" class="btn btn-primary" data-i18n="btn_login">เข้าสู่ระบบ</button>
+    </form>
+
+    <div id="ios-install-banner" class="ios-box" style="display:none;" data-i18n="ios_hint"></div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+  <script>
+    let currentRole = 'user';
+
+    function selectRole(role) {
+      currentRole = role;
+      document.getElementById('card-user').classList.toggle('selected', role === 'user');
+      document.getElementById('card-admin').classList.toggle('selected', role === 'admin');
+      document.getElementById('username').value = role === 'admin' ? 'admin' : 'user01';
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      localStorage.setItem('current_user', JSON.stringify({ username, role: currentRole }));
+      if (currentRole === 'admin') {
+        window.location.href = '/admin.html';
+      } else {
+        window.location.href = '/user.html';
+      }
+    }
+
+    if (isIosNeedsInstall()) {
+      document.getElementById('ios-install-banner').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

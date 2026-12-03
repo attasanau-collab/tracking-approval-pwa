@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - Tracking Approval</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="topbar">
+    <button class="btn btn-outline" onclick="logout()" data-i18n="logout">ออกจากระบบ</button>
+    <div class="lang-switch">
+      <button class="lang-btn" data-lang="th" onclick="setLang('th'); render();">TH</button>
+      <button class="lang-btn" data-lang="en" onclick="setLang('en'); render();">EN</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1 data-i18n="admin_panel">แผงควบคุมผู้ดูแลระบบ (Admin)</h1>
+    <p class="sub" data-i18n="pending_requests">รายการคำขออนุมัติการติดตาม</p>
+
+    <div style="margin-bottom: 16px; display:flex; gap:8px;">
+      <button class="btn btn-outline" onclick="seedDemoRequest()">+ จำลองคำขอใหม่จาก User</button>
+    </div>
+
+    <div id="request-list"></div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+  <script>
+    function logout() {
+      localStorage.removeItem('current_user');
+      window.location.href = '/index.html';
+    }
+
+    async function seedDemoRequest() {
+      await createRequest('user01');
+      await render();
+    }
+
+    async function handleDecision(id, status) {
+      await updateRequestStatus(id, status);
+      await render();
+    }
+
+    async function render() {
+      const requests = await getRequests();
+      const container = document.getElementById('request-list');
+      if (!requests.length) {
+        container.innerHTML = `<p style="color:var(--muted);text-align:center;">${t('no_requests')}</p>`;
+        return;
+      }
+
+      container.innerHTML = requests.map(req => {
+        const badgeClass = req.status === 'approved' ? 'badge-approved' :
+                           req.status === 'rejected' ? 'badge-rejected' : 'badge-pending';
+        const statusText = req.status === 'approved' ? t('status_approved') :
+                           req.status === 'rejected' ? t('status_rejected') : t('status_pending');
+        return `
+          <div class="req-card">
+            <div class="req-header">
+              <strong>${req.id} • ${t('requester')}: ${req.username}</strong>
+              <span class="badge ${badgeClass}">${statusText}</span>
+            </div>
+            <div style="font-size:0.9rem;color:var(--muted);">
+              ${t('detail')}: ${req.detail} (${req.createdAt})
+            </div>
+            ${req.status === 'pending' ? `
+              <div class="actions">
+                <button class="btn btn-success" onclick="handleDecision('${req.id}', 'approved')">✓ ${t('approve_btn')}</button>
+                <button class="btn btn-danger" onclick="handleDecision('${req.id}', 'rejected')">✕ ${t('reject_btn')}</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    render();
+    setInterval(render, 4000);
+  </script>
+</body>
+</html>
