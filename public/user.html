@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>User Portal - Tracking Approval</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>User Portal - TrackApprove</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1827/1827347.png" />
   <link rel="stylesheet" href="/styles.css" />
@@ -24,17 +25,30 @@
     <div class="alert-box">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
         <button class="btn btn-primary" style="width:auto;" onclick="activateNotifications()" id="btn-notify" data-i18n="enable_notify_btn">
-          เปิดรับการแจ้งเตือนและเสียง (สำคัญ)
+          เปิดรับแจ้งเตือนบนมือถือ (เสียง + สั่น)
         </button>
-        <button class="btn btn-outline" onclick="playAlertChime()" data-i18n="test_sound_btn">
-          ทดสอบเสียงแจ้งเตือน
+        <button class="btn btn-outline" onclick="triggerTestSystemNotification()" data-i18n="test_alert_btn">
+          ทดสอบเด้งเตือน + เสียง + สั่น
         </button>
       </div>
-      <div id="ios-hint-user" class="ios-box" style="display:none;" data-i18n="ios_hint"></div>
+
+      <div style="margin-top:10px; font-size:0.82rem; color:#93c5fd;" id="push-status-text"></div>
+
+      <div id="ios-hint-user" class="ios-box" style="display:none;">
+        <strong data-i18n="ios_guide_title"></strong><br/>
+        <span data-i18n="ios_step_1"></span><br/>
+        <span data-i18n="ios_step_2"></span><br/>
+        <span data-i18n="ios_step_3"></span>
+      </div>
+
+      <div id="android-hint-user" class="guide-box" style="display:none;">
+        <strong data-i18n="android_guide_title"></strong><br/>
+        <span data-i18n="android_guide_desc"></span>
+      </div>
     </div>
 
     <div style="margin-bottom: 20px;">
-      <button class="btn btn-success" style="width:100%; padding:12px;" onclick="sendTrackingRequest()" data-i18n="request_tracking_btn">
+      <button class="btn btn-success" style="width:100%; padding:13px; font-size:1rem;" onclick="sendTrackingRequest()" data-i18n="request_tracking_btn">
         ส่งคำขออนุญาตติดตามใหม่
       </button>
     </div>
@@ -56,11 +70,14 @@
     }
 
     async function activateNotifications() {
-      const ok = await subscribeUserToPush(user.username);
-      if (ok) {
+      const res = await subscribeUserToPush(user.username);
+      if (res.ok) {
         const btn = document.getElementById('btn-notify');
         btn.textContent = '✓ ' + t('notify_enabled');
         btn.style.background = 'var(--success)';
+        document.getElementById('push-status-text').textContent = res.serverConnected
+          ? `${t('push_server_status')} Connected (Background Push Ready)`
+          : `${t('push_server_status')} Local Mode (ตั้งค่า VAPID_PUBLIC_KEY บน Vercel เพื่อรับเตือนขณะปิดแอป)`;
       }
     }
 
@@ -73,19 +90,29 @@
       const requests = await getRequests();
       const container = document.getElementById('user-request-list');
 
-      // ตรวจจับการเปลี่ยนสถานะขณะเปิดหน้าเว็บ เพื่อส่งเสียงแจ้งเตือนทันที
-      requests.forEach(req => {
+      // ตรวจจับการอนุมัติขณะเปิดหน้าเว็บอยู่ -> เด้งแบนเนอร์ + เสียง + สั่นทันที
+      for (const req of requests) {
         if (knownStatuses[req.id] && knownStatuses[req.id] !== req.status && req.status !== 'pending') {
-          playAlertChime();
-          if (Notification.permission === 'granted') {
-            new Notification('Tracking Approval', {
-              body: `${req.id}: ${req.status.toUpperCase()}`,
-              icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827347.png'
+          playAlertChimeAndVibrate();
+          const reg = await registerServiceWorker();
+          const title = req.status === 'approved'
+            ? '🔔 TrackApprove: อนุมัติคำขอติดตามแล้ว!'
+            : '🔔 TrackApprove: คำขอติดตามถูกปฏิเสธ';
+          const body = `รายการ ${req.id} (${req.detail})`;
+
+          if (Notification.permission === 'granted' && reg && reg.showNotification) {
+            reg.showNotification(title, {
+              body,
+              icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827347.png',
+              vibrate: [250, 120, 250, 300, 250, 120, 400],
+              renotify: true,
+              tag: 'status-' + req.id,
+              silent: false
             });
           }
         }
         knownStatuses[req.id] = req.status;
-      });
+      }
 
       if (!requests.length) {
         container.innerHTML = `<p style="color:var(--muted);text-align:center;">${t('no_requests')}</p>`;
@@ -111,17 +138,18 @@
       }).join('');
     }
 
-    if (isIosNeedsInstall()) {
+    if (isIosDevice() && !isStandaloneMode()) {
       document.getElementById('ios-hint-user').style.display = 'block';
+    } else {
+      document.getElementById('android-hint-user').style.display = 'block';
     }
+
     if (Notification.permission === 'granted') {
-      const btn = document.getElementById('btn-notify');
-      btn.textContent = '✓ ' + t('notify_enabled');
-      btn.style.background = 'var(--success)';
+      activateNotifications();
     }
 
     render();
-    setInterval(render, 3000);
+    setInterval(render, 2500);
   </script>
 </body>
 </html>

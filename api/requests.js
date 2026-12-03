@@ -15,7 +15,7 @@ const publicVapidKey = process.env.VAPID_PUBLIC_KEY || '';
 const privateVapidKey = process.env.VAPID_PRIVATE_KEY || '';
 
 if (publicVapidKey && privateVapidKey) {
-  webpush.setVapidDetails('mailto:admin@example.com', publicVapidKey, privateVapidKey);
+  webpush.setVapidDetails('mailto:admin@trackapprove.app', publicVapidKey, privateVapidKey);
 }
 
 module.exports = async (req, res) => {
@@ -41,20 +41,39 @@ module.exports = async (req, res) => {
         r.id === id ? { ...r, status } : r
       );
 
-      // ส่ง Web Push Notification ไปยังมือถือ User ทันที (แจ้งเตือนแม้ปิด Chrome/Safari)
+      // ส่ง Push Notification ไปปลุกมือถือ User ทันที (urgency: high เพื่อทะลุโหมดประหยัดพลังงานเหมือนแอปแชท)
       if (publicVapidKey && privateVapidKey && global.subscriptions.length > 0) {
         const isApproved = status === 'approved';
         const title = lang === 'en'
-          ? (isApproved ? 'Tracking Request Approved' : 'Tracking Request Rejected')
-          : (isApproved ? 'อนุมัติคำขอการติดตามแล้ว' : 'คำขอการติดตามถูกปฏิเสธ');
+          ? (isApproved ? '🔔 TrackApprove: Request Approved!' : '🔔 TrackApprove: Request Rejected')
+          : (isApproved ? '🔔 TrackApprove: อนุมัติคำขอการติดตามแล้ว!' : '🔔 TrackApprove: คำขอการติดตามถูกปฏิเสธ');
         const body = lang === 'en'
-          ? `Request ${id} has been ${status}.`
-          : `รายการ ${id} สถานะ: ${isApproved ? 'อนุมัติแล้ว' : 'ปฏิเสธแล้ว'}`;
+          ? `Tracking request ${id} is now ${status.toUpperCase()}.`
+          : `คำขอ ${id} ได้รับการ${isApproved ? 'อนุมัติเรียบร้อยแล้ว' : 'ปฏิเสธ'}`;
 
-        const payload = JSON.stringify({ title, body, url: '/user.html' });
-        await Promise.allSettled(
-          global.subscriptions.map(sub => webpush.sendNotification(sub, payload))
+        const payload = JSON.stringify({
+          title,
+          body,
+          url: '/user.html',
+          tag: 'approval-' + id
+        });
+
+        const pushOptions = {
+          TTL: 60 * 60,
+          headers: {
+            Urgency: 'high'
+          }
+        };
+
+        const results = await Promise.allSettled(
+          global.subscriptions.map(sub => webpush.sendNotification(sub, payload, pushOptions))
         );
+
+        // ลบ subscription ที่หมดอายุออกอัตโนมัติ
+        global.subscriptions = global.subscriptions.filter((_, idx) => {
+          const r = results[idx];
+          return !(r.status === 'rejected' && (r.reason?.statusCode === 410 || r.reason?.statusCode === 404));
+        });
       }
 
       return res.status(200).json({ requests: global.requestsStore });

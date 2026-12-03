@@ -1,6 +1,5 @@
 const webpush = require('web-push');
 
-// เก็บ subscription ชั่วคราวใน Memory (สำหรับ Production แนะนำให้ผูก Vercel KV / Supabase)
 global.subscriptions = global.subscriptions || [];
 
 const publicVapidKey = process.env.VAPID_PUBLIC_KEY || '';
@@ -8,7 +7,7 @@ const privateVapidKey = process.env.VAPID_PRIVATE_KEY || '';
 
 if (publicVapidKey && privateVapidKey) {
   webpush.setVapidDetails(
-    'mailto:admin@example.com',
+    'mailto:admin@trackapprove.app',
     publicVapidKey,
     privateVapidKey
   );
@@ -25,35 +24,16 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === 'POST') {
-    const { action, subscription, username, title, body } = req.body || {};
+    const { action, subscription, username } = req.body || {};
 
-    if (action === 'subscribe' && subscription) {
-      const exists = global.subscriptions.find(s => s.endpoint === subscription.endpoint);
-      if (!exists) {
+    if (action === 'subscribe' && subscription && subscription.endpoint) {
+      const idx = global.subscriptions.findIndex(s => s.endpoint === subscription.endpoint);
+      if (idx >= 0) {
+        global.subscriptions[idx] = { ...subscription, username };
+      } else {
         global.subscriptions.push({ ...subscription, username });
       }
       return res.status(201).json({ success: true, count: global.subscriptions.length });
-    }
-
-    if (action === 'notify') {
-      if (!publicVapidKey || !privateVapidKey) {
-        return res.status(200).json({
-          success: false,
-          message: 'VAPID keys not configured in Vercel Environment Variables yet.'
-        });
-      }
-
-      const payload = JSON.stringify({
-        title: title || 'อนุมัติคำขอติดตามแล้ว / Request Approved',
-        body: body || 'Admin ได้ดำเนินการอนุมัติคำขอการติดตามของคุณแล้ว',
-        url: '/user.html'
-      });
-
-      const results = await Promise.allSettled(
-        global.subscriptions.map(sub => webpush.sendNotification(sub, payload))
-      );
-
-      return res.status(200).json({ success: true, sent: results.length });
     }
   }
 

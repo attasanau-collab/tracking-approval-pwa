@@ -1,42 +1,28 @@
-# ระบบอนุมัติคำขอการติดตาม (Tracking Approval PWA)
+# TrackApprove PWA v2 — แจ้งเตือนมือถือแบบแบนเนอร์ + เสียง + สั่น (เหมือนแอปแชท/LINE)
 
-รองรับการแยกสิทธิ์ **Admin / User**, ระบบสลับภาษา **ไทย (TH) / อังกฤษ (EN)** และ **Web Push Notification + เสียงแจ้งเตือนบนมือถือ** (ทำงานแม้ปิดเบราว์เซอร์ Chrome หรือ Safari)
+## สิ่งที่อัปเกรดเพิ่มในเวอร์ชันนี้
+1. **เด้งแบนเนอร์ + เสียง + สั่นบนมือถือ (Push Notification + Vibration Pattern)**:
+   - ตั้งค่า `Urgency: high` บน Web Push Header เพื่อให้มือถือปลุกหน้าจอและเด้งเตือนทันทีไม่ดีเลย์ (เหมือนข้อความแชทเข้า)
+   - เพิ่มรูปแบบการสั่น `[250, 120, 250, 300, 250, 120, 400]` และ `renotify: true` ทำให้มือถือสั่นและส่งเสียงซ้ำทุกครั้งที่มีการกดอนุมัติใหม่
+   - มีปุ่ม **"ทดสอบเด้งเตือน + เสียง + สั่น"** บนหน้า User เพื่อกดเทสแบนเนอร์แจ้งเตือนระดับระบบมือถือได้ทันที
+2. **แยกหน้า Login Admin / User และสลับภาษา TH / EN** พร้อมนำขึ้น Git และ Vercel
 
-## โครงสร้างโปรเจกต์
-- `public/index.html` — หน้า Login เลือกฝั่ง Admin / User พร้อมตัวสลับภาษา
-- `public/admin.html` — หน้า Dashboard สำหรับ Admin กดอนุมัติ/ปฏิเสธคำขอ
-- `public/user.html` — หน้าสำหรับ User ส่งคำขอติดตามและเปิดรับการแจ้งเตือนเสียง
-- `public/sw.js` — Service Worker รับแจ้งเตือนเบื้องหลังเมื่อปิดแอปหรือปิด Chrome
-- `public/manifest.json` — ตั้งค่า PWA สำหรับติดตั้งลงหน้าจอมือถือ Android และ iOS
-- `public/i18n.js` — ไฟล์แยกภาษา (TH / EN)
-- `api/push.js` & `api/requests.js` — Vercel Serverless Functions สำหรับยิง Push Notification
-
-## ขั้นตอนการนำขึ้น Git และ Deploy บน Vercel
-
-1. **สร้าง VAPID Keys** (เพื่อให้ส่ง Push Notification ข้ามเครื่องได้แม้ปิดเบราว์เซอร์):
-   รันคำสั่งใน Terminal:
+## วิธี Deploy ขึ้น Git และ Vercel
+1. สร้าง VAPID Keys ในเครื่อง:
    ```bash
    npx web-push generate-vapid-keys
    ```
-   จะได้ค่า `Public Key` และ `Private Key`
+2. Push โฟลเดอร์นี้ขึ้น GitHub แล้ว Import เข้า Vercel
+3. ใน Vercel ไปที่ **Settings > Environment Variables** ใส่ค่า:
+   - `VAPID_PUBLIC_KEY`
+   - `VAPID_PRIVATE_KEY`
+4. กด **Redeploy**
 
-2. **อัปโหลดขึ้น GitHub**:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial tracking approval PWA"
-   git branch -M main
-   git remote add origin <URL_REPO_ของคุณ>
-   git push -u origin main
-   ```
-
-3. **ตั้งค่าบน Vercel**:
-   - Import โปรเจกต์จาก GitHub เข้า Vercel
-   - ไปที่ **Settings > Environment Variables** แล้วเพิ่มค่า 2 ตัว:
-     - `VAPID_PUBLIC_KEY` = (ค่า Public Key ที่ได้จากข้อ 1)
-     - `VAPID_PRIVATE_KEY` = (ค่า Private Key ที่ได้จากข้อ 1)
-   - กด **Redeploy** 1 ครั้ง
-
-## วิธีใช้งานบนมือถือให้แจ้งเตือนมีเสียงแม้ปิด Chrome/Safari
-- **Android (Chrome)**: เปิดเว็บ > เข้าฝั่ง User > กดปุ่ม **"เปิดรับการแจ้งเตือนและเสียง"** > กด Allow (อนุญาต) จากนั้นปิด Chrome ได้เลย เมื่อ Admin กดอนุมัติ มือถือจะเด้งแจ้งเตือนพร้อมเสียงทันที
-- **iPhone / iPad (iOS 16.4+)**: เปิดผ่าน Safari > กดปุ่ม **Share (แชร์)** > เลือก **Add to Home Screen (เพิ่มไปยังหน้าจอโฮม)** > เปิดแอปจากไอคอนบนหน้าจอโฮมแล้วกดเปิดรับการแจ้งเตือน
+## วิธีตั้งค่าบนมือถือให้เด้งเตือนเหมือน LINE แม้ปิด Chrome/Safari
+- **Android (Chrome)**:
+  1. เปิดลิงก์เว็บ > เข้าฝั่ง **User** > กดปุ่ม **"เปิดรับแจ้งเตือนบนมือถือ (เสียง + สั่น)"** > กด **อนุญาต (Allow)**
+  2. กดเมนู 3 จุดมุมขวาบนของ Chrome เลือก **ติดตั้งแอป (Install app)** เพื่อเพิ่มลงหน้าจอหลัก
+  3. ปิดแอปหรือล็อกหน้าจอได้ตามปกติ เมื่อ Admin กดอนุมัติ มือถือจะเด้งแบนเนอร์พร้อมเสียงและสั่นทันที
+- **iPhone (iOS 16.4 ขึ้นไป)**:
+  1. เปิดลิงก์ผ่าน **Safari** > กดปุ่ม **แชร์ (Share)** ด้านล่าง > เลือก **เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)**
+  2. เปิดแอปจากไอคอนบนหน้าจอโฮม แล้วกด **"เปิดรับแจ้งเตือนบนมือถือ (เสียง + สั่น)"** (iOS จะใช้เสียงและรูปแบบการสั่นตามการตั้งค่าแจ้งเตือนของเครื่องอัตโนมัติ)

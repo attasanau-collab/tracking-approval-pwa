@@ -1,12 +1,14 @@
 {
-  "name": "Tracking Approval System",
+  "name": "TrackApprove - ระบบอนุมัติคำขอติดตาม",
   "short_name": "TrackApprove",
-  "description": "ระบบอนุมัติคำขอการติดตามพร้อมแจ้งเตือนแบบ Push Notification",
+  "description": "ระบบแจ้งเตือนคำขออนุมัติการติดตามแบบเด้งเตือนพร้อมเสียงและสั่นเหมือนแอปแชท",
   "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#2563eb",
+  "theme_color": "#16a34a",
   "orientation": "portrait",
+  "gcm_sender_id": "103953800507",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/1827/1827347.png",

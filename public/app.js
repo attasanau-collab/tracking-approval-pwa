@@ -1,27 +1,79 @@
-// ระบบสร้างเสียงแจ้งเตือนผ่าน Web Audio API (ไม่ต้องพึ่งไฟล์ mp3 ภายนอก)
-function playAlertChime() {
+// เสียงแจ้งเตือน 2 จังหวะสไตล์แอปแชท (LINE-like chime) + สั่งสั่นตัวเครื่อง
+function playAlertChimeAndVibrate() {
+  // 1. สั่งสั่นมือถือ (Android Chrome รองรับเต็มรูปแบบ)
+  if ('vibrate' in navigator) {
+    try {
+      navigator.vibrate([250, 120, 250, 300, 250, 120, 400]);
+    } catch (e) {}
+  }
+
+  // 2. เล่นเสียงแจ้งเตือน 2 โน้ตใสๆ คล้ายเสียงแชท
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const ctx = new AudioCtx();
-    const notes = [587.33, 880, 1174.66]; // D5 -> A5 -> D6
-    notes.forEach((freq, idx) => {
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const melody = [
+      { freq: 987.77, time: 0.0, dur: 0.18 },   // B5
+      { freq: 1318.51, time: 0.14, dur: 0.35 }  // E6
+    ];
+
+    melody.forEach(note => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.16);
-      gain.gain.setValueAtTime(0.35, ctx.currentTime + idx * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.45);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(note.freq, ctx.currentTime + note.time);
+      gain.gain.setValueAtTime(0.4, ctx.currentTime + note.time);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + note.time + note.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + idx * 0.16);
-      osc.stop(ctx.currentTime + idx * 0.16 + 0.45);
+      osc.start(ctx.currentTime + note.time);
+      osc.stop(ctx.currentTime + note.time + note.dur);
     });
   } catch (e) {
-    console.warn('Audio play blocked until user interaction:', e);
+    console.warn('Audio blocked until user gesture:', e);
   }
 }
 
-// ลงทะเบียน Service Worker สำหรับ Background Push Notification
+// ทดสอบเด้งแจ้งเตือนระดับระบบมือถือผ่าน Service Worker (เหมือนมีแจ้งเตือนเข้าจริง)
+async function triggerTestSystemNotification() {
+  playAlertChimeAndVibrate();
+
+  if (!('Notification' in window)) {
+    alert(t('notify_unsupported'));
+    return;
+  }
+
+  if (Notification.permission !== 'granted') {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return;
+  }
+
+  const reg = await registerServiceWorker();
+  const title = getLang() === 'en'
+    ? '🔔 TrackApprove: Request Approved!'
+    : '🔔 TrackApprove: อนุมัติคำขอติดตามแล้ว!';
+  const body = getLang() === 'en'
+    ? 'Admin approved your tracking request (Sound & Vibration Test).'
+    : 'Admin กดอนุมัติคำขอของคุณแล้ว (ทดสอบเสียงและสั่นเหมือนแอปแชท)';
+
+  if (reg && reg.showNotification) {
+    await reg.showNotification(title, {
+      body,
+      icon: 'https://cdn-icons-png.flaticon.com/512/1827/1827347.png',
+      badge: 'https://cdn-icons-png.flaticon.com/512/1827/1827347.png',
+      vibrate: [250, 120, 250, 300, 250, 120, 400],
+      tag: 'test-alert-' + Date.now(),
+      renotify: true,
+      requireInteraction: true,
+      silent: false,
+      data: { url: '/user.html' }
+    });
+  } else {
+    new Notification(title, { body });
+  }
+}
+
 async function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     try {
@@ -44,67 +96,72 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
-// ขอสิทธิ์ Push Notification และส่ง Subscription ไปเก็บที่ Serverless API
+// ลงทะเบียนรับ Push Notification จาก Server (ทำงานแม้ปิด Chrome / ล็อกจอ)
 async function subscribeUserToPush(username) {
-  playAlertChime(); // ปลดล็อกเสียงบนมือถือทันทีเมื่อผู้ใช้กดปุ่ม
+  playAlertChimeAndVibrate(); // ปลดล็อกเสียงและการสั่นบนมือถือทันที
 
   if (!('Notification' in window) || !('serviceWorker' in navigator)) {
     alert(t('notify_unsupported'));
-    return false;
+    return { ok: false, serverConnected: false };
   }
 
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
-    alert('กรุณากดอนุญาต (Allow) การแจ้งเตือนบนเบราว์เซอร์');
-    return false;
+    alert(getLang() === 'en'
+      ? 'Please tap Allow for notifications in your browser settings.'
+      : 'กรุณากด อนุญาต (Allow) การแจ้งเตือน เพื่อให้มือถือเด้งเตือนพร้อมเสียงและสั่น');
+    return { ok: false, serverConnected: false };
   }
 
   const reg = await registerServiceWorker();
-  if (!reg) return false;
+  if (!reg) return { ok: false, serverConnected: false };
 
   try {
-    // ดึง Public VAPID Key จาก Backend
     const keyRes = await fetch('/api/push?action=vapidPublicKey');
     const { publicKey } = await keyRes.json();
 
+    if (!publicKey) {
+      localStorage.setItem('push_subscribed', 'local');
+      return { ok: true, serverConnected: false };
+    }
+
     let subscription = await reg.pushManager.getSubscription();
-    if (!subscription && publicKey) {
+    if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey)
       });
     }
 
-    if (subscription) {
-      await fetch('/api/push', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'subscribe',
-          username: username || 'user01',
-          subscription
-        })
-      });
-    }
+    const subRes = await fetch('/api/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'subscribe',
+        username: username || 'user01',
+        subscription
+      })
+    });
+
+    const subData = await subRes.json();
     localStorage.setItem('push_subscribed', 'true');
-    return true;
+    return { ok: true, serverConnected: !!subData.success };
   } catch (err) {
     console.error('Push subscribe error:', err);
-    // Fallback: แม้ยังไม่ตั้ง VAPID Key บน Vercel ก็ยังแสดง Local Notification ได้
-    localStorage.setItem('push_subscribed', 'true');
-    return true;
+    localStorage.setItem('push_subscribed', 'local');
+    return { ok: true, serverConnected: false };
   }
 }
 
-// ตรวจสอบว่าเป็น iOS Safari ที่ยังไม่ Add to Home Screen หรือไม่
-function isIosNeedsInstall() {
+function isIosDevice() {
   const ua = window.navigator.userAgent;
-  const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  return isIOS && !isStandalone;
+  return /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
 }
 
-// จัดการข้อมูลคำขอ (ซิงก์ร่วมกับ API และ LocalStorage)
+function isStandaloneMode() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
 async function getRequests() {
   try {
     const res = await fetch('/api/requests');

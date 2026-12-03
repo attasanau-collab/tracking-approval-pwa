@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard - Tracking Approval</title>
+  <title>Admin Dashboard - TrackApprove</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -20,7 +20,7 @@
     <h1 data-i18n="admin_panel">แผงควบคุมผู้ดูแลระบบ (Admin)</h1>
     <p class="sub" data-i18n="pending_requests">รายการคำขออนุมัติการติดตาม</p>
 
-    <div style="margin-bottom: 16px; display:flex; gap:8px;">
+    <div style="margin-bottom: 16px; display:flex; gap:8px; flex-wrap:wrap;">
       <button class="btn btn-outline" onclick="seedDemoRequest()">+ จำลองคำขอใหม่จาก User</button>
     </div>
 
@@ -79,7 +79,7 @@
     }
 
     render();
-    setInterval(render, 4000);
+    setInterval(render, 3500);
   </script>
 </body>
 </html>

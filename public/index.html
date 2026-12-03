@@ -3,15 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#2563eb" />
-  <title>Login - Tracking Approval</title>
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Login - TrackApprove</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1827/1827347.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="topbar">
-    <strong>TrackApprove</strong>
+    <strong>🔔 TrackApprove</strong>
     <div class="lang-switch">
       <button class="lang-btn" data-lang="th" onclick="setLang('th')">TH</button>
       <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
@@ -25,7 +27,7 @@
     <div class="role-grid">
       <div class="role-card selected" id="card-user" onclick="selectRole('user')">
         <h3 data-i18n="role_user">ผู้ใช้งานทั่วไป (User)</h3>
-        <p data-i18n="role_user_desc">ส่งคำขอติดตามและรับแจ้งเตือนเสียงบนมือถือ</p>
+        <p data-i18n="role_user_desc">ส่งคำขอและรับแจ้งเตือนเด้ง + เสียง + สั่นบนมือถือ</p>
       </div>
       <div class="role-card" id="card-admin" onclick="selectRole('admin')">
         <h3 data-i18n="role_admin">ผู้ดูแลระบบ (Admin)</h3>
@@ -45,7 +47,12 @@
       <button type="submit" class="btn btn-primary" data-i18n="btn_login">เข้าสู่ระบบ</button>
     </form>
 
-    <div id="ios-install-banner" class="ios-box" style="display:none;" data-i18n="ios_hint"></div>
+    <div id="ios-install-banner" class="ios-box" style="display:none;">
+      <strong data-i18n="ios_guide_title"></strong><br/>
+      <span data-i18n="ios_step_1"></span><br/>
+      <span data-i18n="ios_step_2"></span><br/>
+      <span data-i18n="ios_step_3"></span>
+    </div>
   </div>
 
   <script src="/i18n.js"></script>
@@ -64,14 +71,10 @@
       e.preventDefault();
       const username = document.getElementById('username').value.trim();
       localStorage.setItem('current_user', JSON.stringify({ username, role: currentRole }));
-      if (currentRole === 'admin') {
-        window.location.href = '/admin.html';
-      } else {
-        window.location.href = '/user.html';
-      }
+      window.location.href = currentRole === 'admin' ? '/admin.html' : '/user.html';
     }
 
-    if (isIosNeedsInstall()) {
+    if (isIosDevice() && !isStandaloneMode()) {
       document.getElementById('ios-install-banner').style.display = 'block';
     }
   </script>
